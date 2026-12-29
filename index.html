@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Madam's Photo Booth</title>
+    <style>
+        :root {
+            --bg: #141418;
+            --panel: #1f1f26;
+            --control: #2b2b35;
+            --border: #3d3d4b;
+            --text: #f4f4f6;
+            --muted: #9a9aa8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --purple: #8b5cf6;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: radial-gradient(circle at top, #232330 0%, var(--bg) 60%);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 28px 16px 48px;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        h1 { margin: 0 0 6px; font-weight: 800; letter-spacing: -0.5px; text-align: center; }
+        .subtitle { color: var(--muted); margin: 0 0 28px; text-align: center; font-size: 14px; }
+
+        .workspace {
+            display: flex;
+            flex-direction: row;
+            gap: 28px;
+            max-width: 1140px;
+            width: 100%;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .booth-terminal {
+            background: var(--panel);
+            padding: 22px;
+            border-radius: 20px;
+            box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            width: 100%;
+            max-width: 560px;
+        }
+
+        .camera-box {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background: #000;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        #cameraSensor { display: none; }
+
+        #liveCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            transform: scaleX(-1);
+        }
+
+        .res-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(6px);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 6px;
+            pointer-events: none;
+            letter-spacing: 0.4px;
+        }
+
+        .rec-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(220, 38, 38, 0.9);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 6px;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+        }
+
+        .rec-dot {
+            width: 7px;
+            height: 7px;
+            background: #fff;
+            border-radius: 50%;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+
+        .screen-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            background: transparent;
+            transition: background 0.12s ease;
+        }
+
+        #countdownText {
+            font-size: clamp(64px, 14vw, 104px);
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 6px 24px rgba(0, 0, 0, 0.85);
+            display: none;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .dashboard-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+
+        select {
+            width: 100%;
+            background: var(--control);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 11px 12px;
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select:focus { border-color: var(--accent); }
+
+        .prop-tune {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text);
+            background: rgba(139, 92, 246, 0.12);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            padding: 10px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .toggle-row input { cursor: pointer; accent-color: var(--purple); }
+
+        .action-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .trigger-btn {
+            flex: 1;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 15px 18px;
+            font-size: 15px;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .trigger-btn:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+        .trigger-btn:disabled { background: #3a3a44; color: #858594; cursor: not-allowed; }
+
+        .secondary-btn {
+            background: var(--control);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 15px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        .secondary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .output-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            max-width: 340px;
+            background: var(--panel);
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .strip-title {
+            font-weight: 600;
+            color: var(--muted);
+            margin: 0;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        #finalStripCanvas {
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+            border-radius: 6px;
+            max-width: 240px;
+            width: 100%;
+            height: auto;
+            display: none;
+        }
+
+        .dl-btn {
+            width: 100%;
+            text-align: center;
+            color: #fff;
+            text-decoration: none;
+            padding: 11px 16px;
+            font-weight: 700;
+            border-radius: 10px;
+            font-size: 13px;
+            display: none;
+        }
+
+        #downloadBtn { background: var(--success); }
+        #downloadReelBtn { background: var(--purple); }
+        .dl-btn:hover { filter: brightness(0.92); }
+
+        .live-clips-section {
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            border-top: 1px solid var(--border);
+            padding-top: 14px;
+        }
+
+        .live-clips-section h3 {
+            margin: 0;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--muted);
+        }
+
+        .clip-card {
+            background: var(--control);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .clip-card video {
+            width: 100%;
+            border-radius: 6px;
+            background: #000;
+            transform: scaleX(-1);
+        }
+
+        .clip-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .clip-dl-link {
+            color: #a78bfa;
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        .clip-dl-link:hover { text-decoration: underline; }
+
+        @media (max-width: 920px) {
+            .workspace { flex-direction: column; align-items: center; }
+            .controls-grid { grid-template-columns: 1fr; }
+            .output-panel { max-width: 560px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Madam's Retro Photo Booth.</h1>
+    <p class="subtitle">Made by Eidrian Devs Website Developer, and this is fanmade so any photos, videos are not saved and cannot seen by anyone.</p>
+
+    <div class="workspace">
+        <div class="booth-terminal">
+            <div class="camera-box">
+                <video id="cameraSensor" autoplay playsinline muted></video>
+                <canvas id="liveCanvas" width="1280" height="720"></canvas>
+                <div class="res-badge" id="resBadge">1080p</div>
+                <div class="rec-badge" id="recBadge"><span class="rec-dot"></span>REC LIVE</div>
+                <div id="flashOverlay" class="screen-overlay">
+                    <div id="countdownText">3</div>
+                </div>
+            </div>
+
+            <div class="controls-grid">
+                <div class="dashboard-row">
+                    <label for="resolutionOpt">Camera Pixels</label>
+                    <select id="resolutionOpt">
+                        <option value="720p">720p HD (1280×720)</option>
+                        <option value="1080p" selected>1080p Full HD (1920×1080)</option>
+                        <option value="2160p">2160p 4K (3840×2160)</option>
+                    </select>
+                </div>
+
+                <div class="dashboard-row">
+                    <label for="colorFilterOpt">Color Filter</label>
+                    <select id="colorFilterOpt">
+                        <option value="none">Natural / Clean</option>
+                        <option value="bw">B&amp;W Noir</option>
+                        <option value="vintage">Warm Retro Film</option>
+                        <option value="sepia">Classic Sepia</option>
+                        <option value="pastel">Soft Pastel Glow</option>
+                        <option value="vivid">High Contrast Pop</option>
+                        <option value="cool">Cyber Cool</option>
+                    </select>
+                </div>
+
+                <div class="dashboard-row">
+                    <label for="propOpt">TikTok-Style Props</label>
+                    <select id="propOpt">
+                        <option value="none">No Props</option>
+                        <option value="party_shades">Party Shades &amp; Sparkles</option>
+                        <option value="crown_glow">Royal Crown &amp; Hearts</option>
+                        <option value="cat_ears">Kitty Ears &amp; Whiskers</option>
+                        <option value="mario_pack">Red Cap &amp; Mustache</option>
+                        <option value="star_aura">Y2K Star Frame</option>
+                        <option value="clown_fun">Circus Nose &amp; Bow</option>
+                    </select>
+                </div>
+
+                <div class="dashboard-row">
+                    <label for="frameOpt">Photo Strip Frame</label>
+                    <select id="frameOpt">
+                        <option value="glossy_white">Classic Glossy White</option>
+                        <option value="matte_black">Minimalist Matte Black</option>
+                        <option value="pastel_pink">Retro Pastel Pink</option>
+                        <option value="carnival_yellow">Vintage Carnival Yellow</option>
+                        <option value="midnight_neon">Midnight Neon</option>
+                        <option value="film_negative">35mm Film Strip</option>
+                        <option value="polaroid_cream">Warm Cream Booth</option>
+                        <option value="cherry_red">Cherry Arcade Red</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="prop-tune">
+                <label for="propOffsetY" style="margin:0;">Prop Vertical Position</label>
+                <input id="propOffsetY" type="range" min="-18" max="22" value="0" style="max-width: 240px;">
+                <span id="propOffsetVal">0%</span>
+            </div>
+
+            <label class="toggle-row" for="enableLiveVideo">
+                <input type="checkbox" id="enableLiveVideo" checked>
+                <span>Enable Live Photo Video Clips per Shot &amp; Full Session Reel</span>
+            </label>
+
+            <div class="action-row">
+                <button id="startSessionBtn" class="trigger-btn">📸 Start 3-Shot Session</button>
+                <button id="clearStripBtn" class="secondary-btn" disabled>Clear</button>
+            </div>
+        </div>
+
+        <div class="output-panel">
+            <p class="strip-title" id="statusText">Initializing camera...</p>
+            <canvas id="finalStripCanvas"></canvas>
+            <a id="downloadBtn" class="dl-btn" href="#" download="photobooth-strip.png">Download Photo Strip (PNG)</a>
+            <a id="downloadReelBtn" class="dl-btn" href="#" download="photobooth-reel.webm">Download Full Session Reel</a>
+
+            <div class="live-clips-section" id="liveClipsSection">
+                <h3>Live Photo Clips</h3>
+                <div id="liveClipsList" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const RESOLUTIONS = {
+            '720p':  { width: 1280, height: 720,  label: '720p' },
+            '1080p': { width: 1920, height: 1080, label: '1080p' },
+            '2160p': { width: 3840, height: 2160, label: '4K 2160p' }
+        };
+
+        const COLOR_FILTERS = {
+            none:    'none',
+            bw:      'grayscale(100%) contrast(115%)',
+            vintage: 'sepia(32%) contrast(108%) brightness(104%) saturate(125%)',
+            sepia:   'sepia(85%) contrast(102%)',
+            pastel:  'brightness(110%) contrast(92%) saturate(120%)',
+            vivid:   'contrast(135%) saturate(145%)',
+            cool:    'hue-rotate(185deg) saturate(115%) brightness(103%)'
+        };
+
+        const FRAMES = {
+            glossy_white:    { bg: '#ffffff', text: '#333333', accent: '#e5e7eb', label: 'CLASSIC GLOSSY BOOTH' },
+            matte_black:     { bg: '#111115', text: '#e5e7eb', accent: '#27272f', label: 'MATTE STUDIO EDITION' },
+            pastel_pink:     { bg: '#fbcfe8', text: '#831843', accent: '#f472b6', label: 'PASTEL DREAM BOOTH' },
+            carnival_yellow: { bg: '#fde047', text: '#713f12', accent: '#eab308', label: 'CARNIVAL RETRO STRIP' },
+            midnight_neon:   { bg: '#090d16', text: '#67e8f9', accent: '#ec4899', label: '⚡ NEON NIGHTS BOOTH ⚡' },
+            film_negative:   { bg: '#18181b', text: '#fbbf24', accent: '#3f3f46', label: '35MM KODAK-STYLE REEL' },
+            polaroid_cream:  { bg: '#f5efe6', text: '#44403c', accent: '#d6d3d1', label: 'WARM CREAM ARCHIVE' },
+            cherry_red:      { bg: '#991b1b', text: '#fef2f2', accent: '#f87171', label: 'CHERRY ARCADE SPECIAL' }
+        };
+
+        const video = document.getElementById('cameraSensor');
+        const liveCanvas = document.getElementById('liveCanvas');
+        const liveCtx = liveCanvas.getContext('2d');
+
+        const finalCanvas = document.getElementById('finalStripCanvas');
+        const finalCtx = finalCanvas.getContext('2d');
+
+        const flashOverlay = document.getElementById('flashOverlay');
+        const countdownText = document.getElementById('countdownText');
+        const startSessionBtn = document.getElementById('startSessionBtn');
+        const clearStripBtn = document.getElementById('clearStripBtn');
+        const statusText = document.getElementById('statusText');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const downloadReelBtn = document.getElementById('downloadReelBtn');
+        const resBadge = document.getElementById('resBadge');
+        const recBadge = document.getElementById('recBadge');
+        const liveClipsSection = document.getElementById('liveClipsSection');
+        const liveClipsList = document.getElementById('liveClipsList');
+
+        const resolutionOpt = document.getElementById('resolutionOpt');
+        const colorFilterOpt = document.getElementById('colorFilterOpt');
+        const propOpt = document.getElementById('propOpt');
+        const frameOpt = document.getElementById('frameOpt');
+        const propOffsetY = document.getElementById('propOffsetY');
+        const propOffsetVal = document.getElementById('propOffsetVal');
+        const enableLiveVideo = document.getElementById('enableLiveVideo');
+
+        let currentStream = null;
+        let rafId = null;
+        let capturedImages = [];
+        let createdObjectUrls = [];
+        let isCapturing = false;
+
+        function revokeAllUrls() {
+            createdObjectUrls.forEach(url => URL.revokeObjectURL(url));
+            createdObjectUrls = [];
+        }
+
+        function stopCurrentStream() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+        }
+
+        function getSupportedMimeType() {
+            if (!window.MediaRecorder) return '';
+            const candidates = [
+                'video/webm;codecs=vp9',
+                'video/webm;codecs=vp8',
+                'video/webm',
+                'video/mp4'
+            ];
+            return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+        }
+
+        async function initCameraSensor(presetKey = resolutionOpt.value) {
+            const preset = RESOLUTIONS[presetKey] || RESOLUTIONS['1080p'];
+            stopCurrentStream();
+
+            const attemptConstraints = [
+                // Strict check first so hardware support is clear
+                { video: { width: { exact: preset.width }, height: { exact: preset.height }, facingMode: 'user' }, audio: false },
+                // Ideal fallback
+                { video: { width: { ideal: preset.width }, height: { ideal: preset.height }, facingMode: 'user' }, audio: false },
+                { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false },
+                { video: { facingMode: 'user' }, audio: false }
+            ];
+
+            let exactMatched = false;
+
+            for (let i = 0; i < attemptConstraints.length; i++) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia(attemptConstraints[i]);
+                    exactMatched = (i === 0);
+                    currentStream = stream;
+                    video.srcObject = stream;
+                    await video.play();
+
+                    const track = stream.getVideoTracks()[0];
+                    const settings = track.getSettings ? track.getSettings() : {};
+                    const actualW = settings.width || video.videoWidth || preset.width;
+                    const actualH = settings.height || video.videoHeight || preset.height;
+
+                    liveCanvas.width = actualW;
+                    liveCanvas.height = actualH;
+                    const matchTag = exactMatched ? 'EXACT' : 'ACTUAL';
+                    resBadge.textContent = `${preset.label} · ${matchTag} ${actualW}×${actualH}`;
+                    statusText.textContent = exactMatched
+                        ? `Ready (${actualW}×${actualH})`
+                        : `Ready (camera capped at ${actualW}×${actualH})`;
+                    return;
+                } catch (err) {
+                    // Continue to next fallback
+                }
+            }
+
+            statusText.textContent = 'Camera Access Denied / Unavailable';
+            alert('Please allow camera access or check if another app is using your webcam.');
+        }
+
+        function drawTikTokProps(ctx, w, h, propKey, offsetPercent) {
+            if (propKey === 'none') return;
+
+            const shiftY = (offsetPercent / 100) * h;
+            const cx = w * 0.5;
+            const baseUnit = Math.min(w, h);
+            const t = performance.now() * 0.004;
+
+            ctx.save();
+            ctx.translate(cx, shiftY);
+            ctx.scale(-1, 1);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (propKey === 'party_shades') {
+                ctx.font = `${Math.round(baseUnit * 0.22)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('🕶️', 0, h * 0.44);
+                ctx.font = `${Math.round(baseUnit * 0.11)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('✨', -w * 0.26, h * 0.26 + Math.sin(t) * 8);
+                ctx.fillText('🎉', w * 0.26, h * 0.28 + Math.cos(t) * 8);
+            } else if (propKey === 'crown_glow') {
+                ctx.font = `${Math.round(baseUnit * 0.20)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('👑', 0, h * 0.18 + Math.sin(t) * 5);
+                ctx.font = `${Math.round(baseUnit * 0.10)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('💖', -w * 0.28, h * 0.36);
+                ctx.fillText('💕', w * 0.28, h * 0.36);
+            } else if (propKey === 'cat_ears') {
+                ctx.font = `${Math.round(baseUnit * 0.18)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('🐱', 0, h * 0.19);
+                ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                ctx.lineWidth = Math.max(2, baseUnit * 0.005);
+                const wy = h * 0.54;
+                for (let i = -1; i <= 1; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(-w * 0.12, wy + i * 12);
+                    ctx.lineTo(-w * 0.26, wy + i * 18);
+                    ctx.moveTo(w * 0.12, wy + i * 12);
+                    ctx.lineTo(w * 0.26, wy + i * 18);
+                    ctx.stroke();
+                }
+            } else if (propKey === 'mario_pack') {
+                ctx.font = `${Math.round(baseUnit * 0.21)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('🧢', 0, h * 0.20);
+                ctx.font = `${Math.round(baseUnit * 0.16)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('🧔', 0, h * 0.56);
+            } else if (propKey === 'star_aura') {
+                const pad = Math.round(baseUnit * 0.06);
+                ctx.strokeStyle = 'rgba(255, 240, 120, 0.85)';
+                ctx.lineWidth = Math.max(4, baseUnit * 0.01);
+                ctx.strokeRect(-cx + pad, -shiftY + pad, w - pad * 2, h - pad * 2);
+                ctx.font = `${Math.round(baseUnit * 0.12)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('⭐', -w * 0.36, h * 0.16);
+                ctx.fillText('🌟', w * 0.36, h * 0.84);
+            } else if (propKey === 'clown_fun') {
+                ctx.font = `${Math.round(baseUnit * 0.13)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('🔴', 0, h * 0.50);
+                ctx.font = `${Math.round(baseUnit * 0.16)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+                ctx.fillText('🎀', 0, h * 0.82);
+            }
+
+            ctx.restore();
+        }
+
+        function renderLiveStream() {
+            if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+                const w = liveCanvas.width;
+                const h = liveCanvas.height;
+
+                liveCtx.save();
+                liveCtx.clearRect(0, 0, w, h);
+                liveCtx.filter = COLOR_FILTERS[colorFilterOpt.value] || 'none';
+                liveCtx.drawImage(video, 0, 0, w, h);
+                liveCtx.restore();
+
+                drawTikTokProps(liveCtx, w, h, propOpt.value, Number(propOffsetY.value));
+            }
+            rafId = requestAnimationFrame(renderLiveStream);
+        }
+
+        function createRecorderController() {
+            if (!enableLiveVideo.checked || !window.MediaRecorder || !liveCanvas.captureStream) return null;
+            const stream = liveCanvas.captureStream(30);
+            const mimeType = getSupportedMimeType();
+            const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+            const chunks = [];
+
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
+
+            return {
+                start: () => recorder.start(),
+                stop: () => new Promise((resolve) => {
+                    if (recorder.state === 'inactive') {
+                        stream.getTracks().forEach(t => t.stop());
+                        resolve(null);
+                        return;
+                    }
+                    recorder.onstop = () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const finalType = recorder.mimeType || mimeType || 'video/webm';
+                        const blob = new Blob(chunks, { type: finalType });
+                        const url = URL.createObjectURL(blob);
+                        createdObjectUrls.push(url);
+                        const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
+                        resolve({ url, ext });
+                    };
+                    recorder.stop();
+                })
+            };
+        }
+
+        function appendLiveClipCard(shotNum, clip) {
+            if (!clip) return;
+            liveClipsSection.style.display = 'flex';
+
+            const card = document.createElement('div');
+            card.className = 'clip-card';
+
+            const vid = document.createElement('video');
+            vid.src = clip.url;
+            vid.controls = true;
+            vid.autoplay = true;
+            vid.loop = true;
+            vid.muted = true;
+            vid.playsInline = true;
+
+            const footer = document.createElement('div');
+            footer.className = 'clip-card-footer';
+            footer.innerHTML = `<span>Shot ${shotNum} Live Clip</span>`;
+
+            const dl = document.createElement('a');
+            dl.className = 'clip-dl-link';
+            dl.href = clip.url;
+            dl.download = `photobooth-shot-${shotNum}.${clip.ext}`;
+            dl.textContent = `Download .${clip.ext}`;
+
+            footer.appendChild(dl);
+            card.appendChild(vid);
+            card.appendChild(footer);
+            liveClipsList.appendChild(card);
+        }
+
+        const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        async function runBoothSession() {
+            if (isCapturing) return;
+            isCapturing = true;
+
+            startSessionBtn.disabled = true;
+            resolutionOpt.disabled = true;
+            clearStripBtn.disabled = true;
+            enableLiveVideo.disabled = true;
+
+            revokeAllUrls();
+            capturedImages = [];
+            liveClipsList.innerHTML = '';
+            liveClipsSection.style.display = 'none';
+            downloadBtn.style.display = 'none';
+            downloadReelBtn.style.display = 'none';
+            finalCanvas.style.display = 'none';
+
+            const reelRecorder = createRecorderController();
+            if (reelRecorder) {
+                reelRecorder.start();
+                recBadge.style.display = 'flex';
+            }
+
+            try {
+                for (let shot = 1; shot <= 5; shot++) {
+                    statusText.textContent = `Preparing Shot ${shot} of 5...`;
+                    countdownText.style.display = 'block';
+
+                    let shotRecorder = null;
+
+                    for (let count = 5; count > 0; count--) {
+                        countdownText.textContent = count;
+                        if (count === 2) {
+                            shotRecorder = createRecorderController();
+                            if (shotRecorder) shotRecorder.start();
+                        }
+                        await wait(900);
+                    }
+                    countdownText.style.display = 'none';
+
+                    // Flash effect
+                    flashOverlay.style.background = 'rgba(255, 255, 255, 0.92)';
+
+                    // Snapshot matches the mirrored preview
+                    const snapshot = document.createElement('canvas');
+                    snapshot.width = liveCanvas.width;
+                    snapshot.height = liveCanvas.height;
+                    const snapCtx = snapshot.getContext('2d');
+                    snapCtx.translate(snapshot.width, 0);
+                    snapCtx.scale(-1, 1);
+                    snapCtx.drawImage(liveCanvas, 0, 0);
+                    capturedImages.push(snapshot);
+
+                    await wait(160);
+                    flashOverlay.style.background = 'transparent';
+
+                    if (shotRecorder) {
+                        await wait(550);
+                        const clip = await shotRecorder.stop();
+                        appendLiveClipCard(shot, clip);
+                    } else if (shot < 3) {
+                        await wait(650);
+                    }
+                }
+
+                if (reelRecorder) {
+                    const reel = await reelRecorder.stop();
+                    recBadge.style.display = 'none';
+                    if (reel) {
+                        downloadReelBtn.href = reel.url;
+                        downloadReelBtn.download = `photobooth-reel.${reel.ext}`;
+                        downloadReelBtn.textContent = `Download Full Session Reel (.${reel.ext})`;
+                        downloadReelBtn.style.display = 'block';
+                    }
+                }
+
+                statusText.textContent = 'Compiling Photo Strip...';
+                compilePhotoStrip();
+            } finally {
+                recBadge.style.display = 'none';
+                isCapturing = false;
+                startSessionBtn.disabled = false;
+                resolutionOpt.disabled = false;
+                enableLiveVideo.disabled = false;
+                clearStripBtn.disabled = capturedImages.length === 0;
+            }
+        }
+
+        function compilePhotoStrip() {
+            const frame = FRAMES[frameOpt.value] || FRAMES.glossy_white;
+            const imgW = 600;
+            const imgH = 450;
+            const padding = 32;
+            const gap = 22;
+            const footerH = 104;
+
+            finalCanvas.width = imgW + padding * 2;
+            finalCanvas.height = imgH * 3 + gap * 2 + padding * 2 + footerH;
+
+            finalCtx.fillStyle = frame.bg;
+            finalCtx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+
+            if (frameOpt.value === 'film_negative') {
+                finalCtx.fillStyle = '#e4e4e7';
+                for (let y = 16; y < finalCanvas.height - 16; y += 36) {
+                    finalCtx.fillRect(8, y, 12, 18);
+                    finalCtx.fillRect(finalCanvas.width - 20, y, 12, 18);
+                }
+            }
+
+            capturedImages.forEach((snap, idx) => {
+                const y = padding + idx * (imgH + gap);
+
+                const srcRatio = snap.width / snap.height;
+                const dstRatio = imgW / imgH;
+                let sx = 0, sy = 0, sw = snap.width, sh = snap.height;
+
+                if (srcRatio > dstRatio) {
+                    sw = snap.height * dstRatio;
+                    sx = (snap.width - sw) / 2;
+                } else if (srcRatio < dstRatio) {
+                    sh = snap.width / dstRatio;
+                    sy = (snap.height - sh) / 2;
+                }
+
+                finalCtx.strokeStyle = frame.accent;
+                finalCtx.lineWidth = 2;
+                finalCtx.strokeRect(padding - 1, y - 1, imgW + 2, imgH + 2);
+                finalCtx.drawImage(snap, sx, sy, sw, sh, padding, y, imgW, imgH);
+            });
+
+            const dateStr = new Date().toLocaleDateString(undefined, {
+                year: 'numeric', month: 'short', day: 'numeric'
+            });
+
+            finalCtx.fillStyle = frame.text;
+            finalCtx.textAlign = 'center';
+            finalCtx.font = '700 20px monospace';
+            finalCtx.fillText(frame.label, finalCanvas.width / 2, finalCanvas.height - 54);
+            finalCtx.font = '500 14px monospace';
+            finalCtx.fillText(`${dateStr} · ${resBadge.textContent}`, finalCanvas.width / 2, finalCanvas.height - 24);
+
+            finalCanvas.style.display = 'block';
+            downloadBtn.href = finalCanvas.toDataURL('image/png');
+            downloadBtn.style.display = 'block';
+            statusText.textContent = 'Session Complete!';
+        }
+
+        propOffsetY.addEventListener('input', () => {
+            propOffsetVal.textContent = `${propOffsetY.value}%`;
+        });
+
+        resolutionOpt.addEventListener('change', () => {
+            initCameraSensor(resolutionOpt.value);
+        });
+
+        frameOpt.addEventListener('change', () => {
+            if (capturedImages.length === 3) compilePhotoStrip();
+        });
+
+        clearStripBtn.addEventListener('click', () => {
+            revokeAllUrls();
+            capturedImages = [];
+            liveClipsList.innerHTML = '';
+            liveClipsSection.style.display = 'none';
+            finalCanvas.style.display = 'none';
+            downloadBtn.style.display = 'none';
+            downloadReelBtn.style.display = 'none';
+            clearStripBtn.disabled = true;
+            statusText.textContent = 'Ready to Shoot';
+        });
+
+        startSessionBtn.addEventListener('click', runBoothSession);
+
+        window.addEventListener('beforeunload', () => {
+            stopCurrentStream();
+            revokeAllUrls();
+            if (rafId) cancelAnimationFrame(rafId);
+        });
+
+        initCameraSensor().then(() => {
+            rafId = requestAnimationFrame(renderLiveStream);
+        });
+    </script>
+</body>
+</html>
